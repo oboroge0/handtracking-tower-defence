@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handtracking Tower Defence</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+
+<body>
+  <div id="app">
+    <div id="ui-container">
+      <div id="stats">
+        <div class="stat">HP: <span id="hp">100</span></div>
+        <div class="stat">Score: <span id="score">0</span></div>
+        <div class="stat">Energy: <span id="energy">0</span>%</div>
+      </div>
+      <div id="status-message">Loading tracking...</div>
+    </div>
+    <video id="video" playsinline></video>
+    <canvas id="game-canvas"></canvas>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
