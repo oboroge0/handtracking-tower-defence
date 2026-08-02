@@ -4,23 +4,135 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Handtracking Tower Defence</title>
+  <title>ハンドトラッキングTD — 手をかざして遊ぶタワーディフェンス</title>
+  <meta name="description" content="カメラに手をかざして遊ぶブラウザタワーディフェンス。拳で溜めて、開いて衝撃波！ カメラ映像は端末内でのみ処理され、送信されません。" />
+  <!-- favicon（画像アセット禁止のため SVG 絵文字を data URI で指定。404 防止） -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%96%90%3C/text%3E%3C/svg%3E" />
+
+  <!-- OGP -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ハンドトラッキングTD — 手をかざして遊ぶタワーディフェンス" />
+  <meta property="og:description" content="カメラに手をかざして遊ぶブラウザタワーディフェンス。拳で溜めて、開いて衝撃波！" />
+  <meta property="og:image" content="/og-image.png" />
+  <meta property="og:site_name" content="ハンドトラッキングTD" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ハンドトラッキングTD — 手をかざして遊ぶタワーディフェンス" />
+  <meta name="twitter:description" content="カメラに手をかざして遊ぶブラウザタワーディフェンス。拳で溜めて、開いて衝撃波！ #ハンドトラッキングTD" />
+  <meta name="twitter:image" content="/og-image.png" />
+
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 
 <body>
   <div id="app">
-    <div id="ui-container">
-      <div id="stats">
-        <div class="stat">HP: <span id="hp">100</span></div>
-        <div class="stat">Score: <span id="score">0</span></div>
-        <div class="stat">Energy: <span id="energy">0</span>%</div>
-      </div>
-      <div id="status-message">Loading tracking...</div>
-    </div>
-    <video id="video" playsinline></video>
+    <!-- カメラ映像（canvas に合成して使うため非表示） -->
+    <video id="video" playsinline muted></video>
     <canvas id="game-canvas"></canvas>
+
+    <!-- ===== HUD（playing / countdown / tutorial） ===== -->
+    <div id="hud" class="hidden">
+      <div id="hud-left">
+        <div id="hp-bar"><div id="hp-bar-fill"></div></div>
+        <div id="hud-score-wrap">SCORE <span id="hud-score">0</span></div>
+        <div id="hud-combo" class="hidden">0 COMBO</div>
+      </div>
+      <div id="hud-time" class="hidden">60</div>
+      <button class="btn-mute" type="button" aria-label="ミュート切替">🔊</button>
+    </div>
+
+    <!-- 手ロスト表示 -->
+    <div id="hand-lost" class="hidden">🖐 手が見つかりません — カメラに手をかざしてください</div>
+
+    <!-- 技名カットイン -->
+    <div id="cutin" class="hidden"><span id="cutin-text"></span></div>
+
+    <!-- ===== タイトル ===== -->
+    <div id="screen-title" class="screen hidden">
+      <div class="panel title-panel">
+        <h1 id="logo">ハンドトラッキング<span>TD</span></h1>
+        <p class="tagline">手をかざして守り抜け。拳で溜めて、開いて衝撃波！</p>
+        <div class="mode-buttons">
+          <button id="btn-mode-endless" class="btn btn-primary" type="button">
+            ▶ エンドレス
+            <small>ハイスコア: <span id="hs-endless">0</span></small>
+          </button>
+          <button id="btn-mode-timeattack" class="btn btn-primary" type="button">
+            ⏱ タイムアタック 60s
+            <small>ハイスコア: <span id="hs-timeattack">0</span></small>
+          </button>
+        </div>
+        <div class="title-sub-buttons">
+          <button id="btn-tutorial" class="btn btn-ghost" type="button">チュートリアル</button>
+          <button class="btn btn-ghost btn-mute" type="button" aria-label="ミュート切替">🔊</button>
+        </div>
+        <p class="privacy-note">🔒 カメラ映像は端末内でのみ処理され、送信されません</p>
+      </div>
+    </div>
+
+    <!-- ===== チュートリアル（実践式・上部パネル） ===== -->
+    <div id="screen-tutorial" class="hidden">
+      <div class="panel tutorial-panel">
+        <h2>チュートリアル</h2>
+        <ol id="tutorial-steps">
+          <li id="tut-step-1" class="active"><span class="check">✔</span>✊ 拳を握って energy を 30 まで溜める</li>
+          <li id="tut-step-2"><span class="check">✔</span>🖐 手を開いて衝撃波を撃つ</li>
+          <li id="tut-step-3"><span class="check">✔</span>💫 開いた手を動かして紫のスタンフィールドでダミー敵 3 体を消す</li>
+        </ol>
+        <button id="btn-skip-tutorial" class="btn btn-ghost btn-small" type="button">スキップ →</button>
+      </div>
+    </div>
+
+    <!-- ===== カウントダウン ===== -->
+    <div id="screen-countdown" class="screen transparent hidden">
+      <div id="countdown-num">3</div>
+    </div>
+
+    <!-- ===== ゲームオーバー（リザルト） ===== -->
+    <div id="screen-gameover" class="screen hidden">
+      <div class="panel gameover-panel">
+        <h2 class="go-heading">RESULT</h2>
+        <div id="go-mode" class="go-mode">ENDLESS MODE</div>
+        <div id="go-newrecord" class="hidden">★ NEW RECORD ★</div>
+        <div id="go-score" class="go-score">0</div>
+        <div class="go-stats">
+          <div class="go-stat"><span class="go-stat-label">HIGH SCORE</span><span id="go-highscore">0</span></div>
+          <div class="go-stat"><span class="go-stat-label">KILLS</span><span id="go-kills">0</span></div>
+          <div class="go-stat"><span class="go-stat-label">MAX COMBO</span><span id="go-maxcombo">0x</span></div>
+        </div>
+        <img id="scorecard-preview" alt="スコアカードプレビュー" />
+        <div class="go-buttons">
+          <button id="btn-retry" class="btn btn-primary" type="button">↻ リトライ</button>
+          <button id="btn-go-title" class="btn btn-ghost" type="button">モード選択へ</button>
+        </div>
+        <div class="go-buttons">
+          <button id="btn-save-clip" class="btn btn-ghost btn-small" type="button">📹 クリップ保存</button>
+          <button id="btn-save-card" class="btn btn-ghost btn-small" type="button">🖼 スコアカード保存</button>
+          <button id="btn-share-x" class="btn btn-ghost btn-small" type="button">𝕏 でシェア</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ローディング ===== -->
+    <div id="screen-loading" class="screen">
+      <div class="panel loading-panel">
+        <div class="spinner"></div>
+        <p id="loading-msg">カメラとハンドトラッキングモデルを準備中…</p>
+        <p class="privacy-note">🔒 カメラ映像は端末内でのみ処理され、送信されません</p>
+      </div>
+    </div>
+
+    <!-- ===== エラー ===== -->
+    <div id="screen-error" class="screen hidden">
+      <div class="panel error-panel">
+        <div class="error-icon">📷</div>
+        <p id="error-msg">カメラの初期化に失敗しました。</p>
+        <button id="btn-error-retry" class="btn btn-primary" type="button">再試行</button>
+      </div>
+    </div>
   </div>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 

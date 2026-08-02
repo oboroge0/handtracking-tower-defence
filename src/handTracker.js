@@ -2,10 +2,13 @@ import * as handPoseDetection from '@tensorflow-models/hand-pose-detection';
 import '@tensorflow/tfjs-core';
 import '@tensorflow/tfjs-backend-webgl';
 
+// カメラ + MediaPipe Hands のラッパー。
+// 検出結果は 640x480 空間・flipHorizontal 済み（鏡像）で返す。
 export class HandTracker {
   constructor() {
     this.detector = null;
     this.video = document.getElementById('video');
+    this.stream = null;
     this.isReady = false;
   }
 
@@ -13,24 +16,64 @@ export class HandTracker {
     const model = handPoseDetection.SupportedModels.MediaPipeHands;
     const detectorConfig = {
       runtime: 'mediapipe',
-      solutionPath: 'https://cdn.jsdelivr.net/npm/@mediapipe/hands',
-      modelType: 'full'
+      // MediaPipe アセットはローカル配信（public/mediapipe/hands）。CDN 不達環境でも動作する
+      solutionPath: import.meta.env.BASE_URL + 'mediapipe/hands',
+      modelType: 'full',
+      maxHands: 2, // 両手対応
     };
-    
-    this.detector = await handPoseDetection.createDetector(model, detectorConfig);
+
+    try {
+      this.detector = await handPoseDetection.createDetector(model, detectorConfig);
+    } catch (e) {
+      console.error('HandTracker: createDetector failed', e);
+      throw new Error('ハンドトラッキングモデルの読み込みに失敗しました。ネットワーク接続を確認して再試行してください。');
+    }
     await this.setupCamera();
     this.isReady = true;
   }
 
+  // 再試行時のリーク防止: detector と カメラストリームを解放する
+  dispose() {
+    this.isReady = false;
+    if (this.detector) {
+      try {
+        this.detector.dispose();
+      } catch (e) { /* 解放失敗は無視 */ }
+      this.detector = null;
+    }
+    if (this.stream) {
+      try {
+        this.stream.getTracks().forEach((t) => t.stop());
+      } catch (e) { /* 解放失敗は無視 */ }
+      this.stream = null;
+    }
+    if (this.video && this.video.srcObject) {
+      this.video.srcObject = null;
+    }
+  }
+
   async setupCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Browser API navigator.mediaDevices.getUserMedia not available');
+      throw new Error('このブラウザはカメラ（getUserMedia）に対応していません。最新の Chrome / Edge / Safari でお試しください。');
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 640, height: 480 },
-      audio: false,
-    });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 },
+        audio: false,
+      });
+    } catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError')) {
+        throw new Error('カメラへのアクセスが拒否されました。ブラウザのアドレスバーからカメラの使用を許可して、再試行してください。');
+      }
+      if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) {
+        throw new Error('利用できるカメラが見つかりませんでした。カメラを接続して再試行してください。');
+      }
+      throw new Error('カメラの起動に失敗しました: ' + (e && e.message ? e.message : String(e)));
+    }
+
+    this.stream = stream;
     this.video.srcObject = stream;
 
     return new Promise((resolve) => {
@@ -44,24 +87,5 @@ export class HandTracker {
   async getHands() {
     if (!this.isReady) return [];
     return await this.detector.estimateHands(this.video, { flipHorizontal: true });
-  }
-
-  // Helper to determine if hand is "closed" (grabbing)
-  isGrabbing(hand) {
-    if (!hand || !hand.keypoints) return false;
-    
-    // Simple heuristic: distance between fingertips and palm base
-    const wrist = hand.keypoints[0];
-    const fingertips = [8, 12, 16, 20]; // Index, Middle, Ring, Pinky
-    
-    let totalDist = 0;
-    fingertips.forEach(idx => {
-      const tip = hand.keypoints[idx];
-      const dist = Math.sqrt(Math.pow(tip.x - wrist.x, 2) + Math.pow(tip.y - wrist.y, 2));
-      totalDist += dist;
-    });
-
-    // If fingers are close to the wrist, it's a grab
-    return totalDist < 400; // Threshold might need tuning
   }
 }

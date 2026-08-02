@@ -1,10 +1,16 @@
 :root {
   --primary-color: #00f2ff;
   --secondary-color: #7000ff;
+  --gold: #ffd700;
+  --danger: #ff3e3e;
   --bg-color: #050505;
-  --card-bg: rgba(20, 20, 20, 0.8);
+  --card-bg: rgba(12, 14, 18, 0.86);
   --text-color: #ffffff;
-  --font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-family: 'Outfit', 'Inter', 'Hiragino Sans', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -15,108 +21,681 @@ body {
   font-family: var(--font-family);
   overflow: hidden;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 #app {
   width: 100vw;
   height: 100vh;
   position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
 }
 
 #game-canvas {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   z-index: 1;
 }
 
-#ui-container {
+/* カメラ映像は canvas 側で合成するため非表示（display:none にはしない） */
+#video {
   position: absolute;
-  top: 20px;
-  left: 20px;
-  z-index: 10;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
   pointer-events: none;
 }
 
-#stats {
+.hidden {
+  display: none !important;
+}
+
+/* ===== 全画面オーバーレイ共通 ===== */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(5, 8, 14, 0.55) 0%, rgba(5, 5, 5, 0.85) 100%);
+}
+
+.screen.transparent {
+  background: transparent;
+  pointer-events: none;
+}
+
+.panel {
+  background: var(--card-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 242, 255, 0.25);
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 8px 40px rgba(0, 0, 0, 0.7),
+    0 0 60px rgba(0, 242, 255, 0.08);
+  padding: 34px 42px;
+  text-align: center;
+  max-width: min(560px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+/* ===== ボタン ===== */
+
+.btn {
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-color);
+  background: linear-gradient(180deg, rgba(0, 242, 255, 0.14), rgba(0, 242, 255, 0.05));
+  border: 1px solid rgba(0, 242, 255, 0.55);
+  border-radius: 12px;
+  padding: 14px 26px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.btn:hover {
+  background: linear-gradient(180deg, rgba(0, 242, 255, 0.3), rgba(0, 242, 255, 0.1));
+  box-shadow: 0 0 18px rgba(0, 242, 255, 0.45), inset 0 0 12px rgba(0, 242, 255, 0.12);
+  transform: translateY(-2px);
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.97);
+  box-shadow: 0 0 8px rgba(0, 242, 255, 0.3);
+}
+
+.btn-primary {
+  font-size: 1.15rem;
+  color: #06131a;
+  background: linear-gradient(180deg, #4ffaff, #00c9d6);
+  border-color: rgba(255, 255, 255, 0.5);
+  text-shadow: none;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(180deg, #8dffff, #00e4f2);
+  box-shadow: 0 0 26px rgba(0, 242, 255, 0.65);
+}
+
+.btn-primary small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.75;
+  margin-top: 4px;
+  letter-spacing: 0.04em;
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.btn-ghost:hover {
+  border-color: rgba(0, 242, 255, 0.6);
+}
+
+.btn-small {
+  font-size: 0.9rem;
+  padding: 10px 16px;
+}
+
+/* ===== タイトル ===== */
+
+#logo {
+  margin: 0 0 6px;
+  font-size: clamp(1.8rem, 5.4vw, 3rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #eafcff;
+  text-shadow:
+    0 0 14px rgba(0, 242, 255, 0.8),
+    0 0 46px rgba(0, 242, 255, 0.4);
+}
+
+#logo span {
+  color: var(--gold);
+  text-shadow:
+    0 0 14px rgba(255, 215, 0, 0.8),
+    0 0 46px rgba(255, 215, 0, 0.4);
+}
+
+.tagline {
+  margin: 0 0 26px;
+  opacity: 0.8;
+  font-size: 0.95rem;
+}
+
+.mode-buttons {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 20px;
-  background: var(--card-bg);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  gap: 14px;
+  margin-bottom: 18px;
 }
 
-.stat {
-  font-size: 1.2rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+.title-sub-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 20px;
 }
 
-#hp {
-  color: #ff3e3e;
-  text-shadow: 0 0 10px rgba(255, 62, 62, 0.5);
-}
-
-#score {
-  color: #00f2ff;
-  text-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
-}
-
-#energy {
-  color: #ffd700;
-  text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
-}
-
-#status-message {
-  margin-top: 15px;
-  font-size: 0.9rem;
-  opacity: 0.7;
+.privacy-note {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.6;
   color: var(--primary-color);
 }
 
-/* Animations */
+/* ===== HUD ===== */
+
+#hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 20px;
+  pointer-events: none;
+}
+
+#hud button {
+  pointer-events: auto;
+}
+
+#hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#hp-bar {
+  width: 230px;
+  height: 14px;
+  border: 1px solid rgba(255, 62, 62, 0.6);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+#hp-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #ff3e3e, #ff7b5e);
+  box-shadow: 0 0 12px rgba(255, 62, 62, 0.7);
+  transition: width 0.15s ease-out;
+}
+
+#hud-score-wrap {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+#hud-score {
+  color: var(--primary-color);
+  font-size: 1.5rem;
+  margin-left: 6px;
+  text-shadow: 0 0 12px rgba(0, 242, 255, 0.6);
+}
+
+#hud-combo {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(255, 215, 0, 0.6);
+  letter-spacing: 0.08em;
+}
+
+#hud-time {
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  font-weight: 900;
+  color: #eafcff;
+  text-shadow: 0 0 18px rgba(0, 242, 255, 0.7);
+  line-height: 1;
+}
+
+#hud-time.urgent {
+  color: var(--danger);
+  text-shadow: 0 0 18px rgba(255, 62, 62, 0.8);
+  animation: pulse 0.6s infinite ease-in-out;
+}
+
+.btn-mute {
+  font-family: inherit;
+  font-size: 1.2rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text-color);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  width: 46px;
+  height: 46px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.btn-mute:hover {
+  box-shadow: 0 0 14px rgba(0, 242, 255, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn-mute:active {
+  transform: scale(0.94);
+}
+
+.title-sub-buttons .btn-mute {
+  width: auto;
+  padding: 0 18px;
+}
+
+/* ===== 手ロスト表示 ===== */
+
+#hand-lost {
+  position: absolute;
+  bottom: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(255, 215, 0, 0.6);
+  border-radius: 999px;
+  padding: 12px 26px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+  animation: pulse 1.2s infinite ease-in-out;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== カットイン ===== */
+
+#cutin {
+  position: absolute;
+  top: 38%;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transform: skewY(-4deg);
+}
+
+#cutin-text {
+  display: inline-block;
+  font-size: clamp(2rem, 7vw, 4.2rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  padding: 8px 40px;
+  color: #fffbe0;
+  background: linear-gradient(90deg, rgba(0, 242, 255, 0) 0%, rgba(0, 242, 255, 0.25) 18%, rgba(255, 215, 0, 0.35) 50%, rgba(0, 242, 255, 0.25) 82%, rgba(0, 242, 255, 0) 100%);
+  text-shadow:
+    0 0 12px rgba(255, 215, 0, 0.9),
+    0 0 50px rgba(0, 242, 255, 0.6),
+    3px 3px 0 rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+#cutin.show #cutin-text {
+  animation: cutin-slam 1.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@keyframes cutin-slam {
+  0% {
+    transform: translateX(-120vw) scale(1.4);
+    opacity: 0;
+  }
+  14% {
+    transform: translateX(0) scale(1.12);
+    opacity: 1;
+  }
+  22% {
+    transform: translateX(0) scale(1);
+  }
+  80% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(40vw) scale(0.92);
+    opacity: 0;
+  }
+}
+
+/* ===== チュートリアル ===== */
+
+#screen-tutorial {
+  position: absolute;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.tutorial-panel {
+  pointer-events: auto;
+  padding: 20px 28px;
+  text-align: left;
+  max-width: min(620px, 94vw);
+}
+
+.tutorial-panel h2 {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+  letter-spacing: 0.14em;
+  color: var(--primary-color);
+  text-shadow: 0 0 12px rgba(0, 242, 255, 0.5);
+}
+
+#tutorial-steps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#tutorial-steps li {
+  font-size: 0.95rem;
+  font-weight: 600;
+  opacity: 0.45;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: all 0.25s ease;
+}
+
+#tutorial-steps li .check {
+  display: inline-block;
+  width: 1.4em;
+  color: var(--gold);
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  transform: scale(0.4);
+}
+
+#tutorial-steps li.active {
+  opacity: 1;
+  border-color: rgba(0, 242, 255, 0.5);
+  background: rgba(0, 242, 255, 0.08);
+  box-shadow: 0 0 14px rgba(0, 242, 255, 0.15);
+}
+
+#tutorial-steps li.done {
+  opacity: 0.85;
+  color: var(--gold);
+}
+
+#tutorial-steps li.done .check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ===== カウントダウン ===== */
+
+#countdown-num {
+  font-size: clamp(6rem, 24vw, 15rem);
+  font-weight: 900;
+  color: #eafcff;
+  text-shadow:
+    0 0 30px rgba(0, 242, 255, 0.9),
+    0 0 90px rgba(0, 242, 255, 0.5);
+  line-height: 1;
+}
+
+#countdown-num.pop {
+  animation: count-pop 0.9s ease-out both;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0.15;
+  }
+}
+
+/* ===== ゲームオーバー / リザルト ===== */
+
+.gameover-panel {
+  max-width: min(640px, 96vw);
+}
+
+.go-heading {
+  margin: 0;
+  font-size: 1.4rem;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.go-mode {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--primary-color);
+}
+
+#go-newrecord {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a1200;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  transform: rotate(-2deg);
+  box-shadow: 0 0 24px rgba(255, 215, 0, 0.6);
+  animation: pulse 1s infinite ease-in-out;
+}
+
+.go-score {
+  font-size: clamp(3rem, 11vw, 5.4rem);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow:
+    0 0 20px rgba(255, 215, 0, 0.7),
+    0 0 70px rgba(255, 215, 0, 0.3);
+  line-height: 1.15;
+  margin: 6px 0 10px;
+}
+
+.go-stats {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.go-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 110px;
+  padding: 10px 14px;
+  border: 1px solid rgba(0, 242, 255, 0.3);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.go-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(0, 242, 255, 0.75);
+}
+
+#scorecard-preview {
+  display: block;
+  margin: 0 auto 16px;
+  width: min(420px, 86vw);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 242, 255, 0.35);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+}
+
+#scorecard-preview:not([src]) {
+  display: none;
+}
+
+.go-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+/* ===== ローディング / エラー ===== */
+
+.spinner {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  border: 4px solid rgba(0, 242, 255, 0.15);
+  border-top-color: var(--primary-color);
+  animation: spin 0.9s linear infinite;
+  box-shadow: 0 0 24px rgba(0, 242, 255, 0.25);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#loading-msg {
+  font-size: 1rem;
+  color: var(--primary-color);
+  animation: pulse 1.5s infinite ease-in-out;
+  margin-bottom: 18px;
+}
+
+.error-icon {
+  font-size: 3rem;
+  margin-bottom: 10px;
+}
+
+#error-msg {
+  font-size: 1rem;
+  line-height: 1.7;
+  margin: 0 0 20px;
+  color: #ffb0b0;
+}
+
+/* ===== 共通アニメーション ===== */
+
 @keyframes pulse {
   0% {
     transform: scale(1);
     opacity: 0.8;
   }
-
   50% {
     transform: scale(1.05);
     opacity: 1;
   }
-
   100% {
     transform: scale(1);
     opacity: 0.8;
   }
 }
 
-.loading {
-  animation: pulse 1.5s infinite ease-in-out;
+#go-newrecord {
+  animation-name: record-pulse;
 }
 
-#video {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  width: 200px;
-  height: auto;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
-  z-index: 10;
-  transform: scaleX(-1);
-  /* Mirror for natural feel */
-  background: #000;
+@keyframes record-pulse {
+  0%, 100% {
+    transform: rotate(-2deg) scale(1);
+  }
+  50% {
+    transform: rotate(-2deg) scale(1.06);
+  }
+}
+
+/* ===== レスポンシブ（モバイル最低限） ===== */
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 22px 18px;
+  }
+
+  .btn {
+    padding: 12px 18px;
+    font-size: 0.95rem;
+  }
+
+  .btn-primary {
+    font-size: 1rem;
+  }
+
+  #hp-bar {
+    width: 150px;
+  }
+
+  #hud-score {
+    font-size: 1.15rem;
+  }
+
+  #screen-tutorial {
+    top: 76px;
+    width: 94vw;
+  }
+
+  .tutorial-panel {
+    padding: 14px 14px;
+  }
+
+  #tutorial-steps li {
+    font-size: 0.82rem;
+  }
+
+  #hand-lost {
+    font-size: 0.82rem;
+    padding: 10px 16px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .go-stat {
+    min-width: 90px;
+    font-size: 1.05rem;
+  }
 }
